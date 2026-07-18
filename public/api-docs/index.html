@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>TaskFlow API Docs</title>
+    <link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@5/swagger-ui.css" />
+    <style>
+        body { margin: 0; background: #fafafa; }
+        .topbar { display: none !important; }
+        .swagger-ui .info hgroup.main { margin: 0; }
+        .custom-header {
+            background: linear-gradient(135deg, #1d4ed8 0%, #3b82f6 100%);
+            padding: 24px 32px;
+            color: white;
+        }
+        .custom-header h1 { margin: 0 0 4px; font-size: 1.75rem; font-weight: 700; }
+        .custom-header p  { margin: 0; opacity: 0.85; font-size: 0.95rem; }
+    </style>
+</head>
+<body>
+    <div class="custom-header">
+        <h1>⚡ TaskFlow API Documentation</h1>
+        <p>REST API v1.0 — Laravel 12 + Sanctum Auth</p>
+    </div>
+    <div id="swagger-ui"></div>
+    <script src="https://unpkg.com/swagger-ui-dist@5/swagger-ui-bundle.js"></script>
+    <script src="https://unpkg.com/swagger-ui-dist@5/swagger-ui-standalone-preset.js"></script>
+    <script>
+        SwaggerUIBundle({
+            url: './openapi.json',
+            dom_id: '#swagger-ui',
+            presets: [SwaggerUIBundle.presets.apis, SwaggerUIStandalonePreset],
+            layout: 'StandaloneLayout',
+            deepLinking: true,
+            displayRequestDuration: true,
+            filter: true,
+            tryItOutEnabled: true,
+            persistAuthorization: true,
+        });
+    </script>
+</body>
+</html>

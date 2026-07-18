@@ -1,0 +1,12 @@
+<?php
+
+use Illuminate\Foundation\Inspiring;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
+
+Artisan::command('inspire', function () {
+    $this->comment(Inspiring::quote());
+})->purpose('Display an inspiring quote');
+
+// Kirim pengingat deadline setiap hari jam 8 pagi
+Schedule::command('tasks:send-deadline-reminders')->dailyAt('08:00');

@@ -1,0 +1,595 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "TaskFlow API",
+    "description": "REST API untuk TaskFlow - Aplikasi Task Management\n\n## Autentikasi\nAPI menggunakan **Bearer Token** (Laravel Sanctum). Login terlebih dahulu untuk mendapatkan token, lalu sertakan di header:\n```\nAuthorization: Bearer {token}\n```",
+    "version": "1.0.0",
+    "contact": {
+      "name": "TaskFlow Dev Team"
+    }
+  },
+  "servers": [
+    {
+      "url": "http://localhost:8000/api/v1",
+      "description": "Development Server"
+    }
+  ],
+  "tags": [
+    { "name": "Auth",          "description": "Autentikasi & profil pengguna" },
+    { "name": "Dashboard",     "description": "Data ringkasan & statistik" },
+    { "name": "Projects",      "description": "Manajemen project" },
+    { "name": "Tasks",         "description": "Manajemen task" },
+    { "name": "Comments",      "description": "Komentar pada task" },
+    { "name": "Users",         "description": "Manajemen pengguna (Admin)" },
+    { "name": "Notifications", "description": "Notifikasi pengguna" }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "Sanctum Token"
+      }
+    },
+    "schemas": {
+      "User": {
+        "type": "object",
+        "properties": {
+          "id":         { "type": "integer", "example": 1 },
+          "name":       { "type": "string",  "example": "Super Admin" },
+          "email":      { "type": "string",  "example": "admin@taskmanager.com" },
+          "avatar_url": { "type": "string",  "example": "https://ui-avatars.com/..." },
+          "bio":        { "type": "string",  "nullable": true },
+          "is_active":  { "type": "boolean", "example": true },
+          "roles":      { "type": "array", "items": { "type": "string" }, "example": ["admin"] },
+          "created_at": { "type": "string",  "format": "date-time" }
+        }
+      },
+      "Project": {
+        "type": "object",
+        "properties": {
+          "id":          { "type": "integer" },
+          "name":        { "type": "string",  "example": "Website Redesign" },
+          "description": { "type": "string",  "nullable": true },
+          "color":       { "type": "string",  "example": "#3B82F6" },
+          "status":      { "type": "string",  "enum": ["active", "archived", "completed"] },
+          "deadline":    { "type": "string",  "format": "date", "nullable": true },
+          "is_overdue":  { "type": "boolean" },
+          "progress":    { "type": "integer", "example": 45 },
+          "tasks_count": { "type": "integer" },
+          "owner":       { "$ref": "#/components/schemas/UserMini" },
+          "members":     { "type": "array", "items": { "$ref": "#/components/schemas/UserMini" } }
+        }
+      },
+      "Task": {
+        "type": "object",
+        "properties": {
+          "id":              { "type": "integer" },
+          "title":           { "type": "string",  "example": "Implementasi halaman login" },
+          "description":     { "type": "string",  "nullable": true },
+          "status":          { "type": "string",  "enum": ["todo", "in_progress", "review", "done"] },
+          "priority":        { "type": "string",  "enum": ["low", "medium", "high", "urgent"] },
+          "priority_color":  { "type": "string",  "example": "#F97316" },
+          "deadline":        { "type": "string",  "format": "date", "nullable": true },
+          "is_overdue":      { "type": "boolean" },
+          "position":        { "type": "integer" },
+          "estimated_hours": { "type": "integer", "nullable": true },
+          "actual_hours":    { "type": "integer", "nullable": true },
+          "completed_at":    { "type": "string",  "format": "date-time", "nullable": true },
+          "comments_count":  { "type": "integer" },
+          "project_id":      { "type": "integer" },
+          "assignee":        { "$ref": "#/components/schemas/UserMini" },
+          "creator":         { "$ref": "#/components/schemas/UserMini" },
+          "labels":          { "type": "array", "items": { "$ref": "#/components/schemas/Label" } }
+        }
+      },
+      "UserMini": {
+        "type": "object",
+        "properties": {
+          "id":         { "type": "integer" },
+          "name":       { "type": "string" },
+          "avatar_url": { "type": "string" }
+        }
+      },
+      "Label": {
+        "type": "object",
+        "properties": {
+          "id":    { "type": "integer" },
+          "name":  { "type": "string" },
+          "color": { "type": "string" }
+        }
+      },
+      "PaginationMeta": {
+        "type": "object",
+        "properties": {
+          "total":        { "type": "integer" },
+          "current_page": { "type": "integer" },
+          "last_page":    { "type": "integer" }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "message": { "type": "string" }
+        }
+      }
+    }
+  },
+  "security": [{ "bearerAuth": [] }],
+  "paths": {
+    "/auth/register": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Registrasi pengguna baru",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["name", "email", "password", "password_confirmation"],
+                "properties": {
+                  "name":                  { "type": "string", "example": "Budi Santoso" },
+                  "email":                 { "type": "string", "example": "budi@example.com" },
+                  "password":              { "type": "string", "example": "password123" },
+                  "password_confirmation": { "type": "string", "example": "password123" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Registrasi berhasil",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": { "type": "string" },
+                    "user":    { "$ref": "#/components/schemas/User" },
+                    "token":   { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "422": { "description": "Validation error" }
+        }
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Login pengguna",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["email", "password"],
+                "properties": {
+                  "email":    { "type": "string", "example": "admin@taskmanager.com" },
+                  "password": { "type": "string", "example": "password" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Login berhasil",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": { "type": "string" },
+                    "user":    { "$ref": "#/components/schemas/User" },
+                    "token":   { "type": "string", "example": "1|abc123..." }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "description": "Credentials salah" }
+        }
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Logout pengguna",
+        "responses": {
+          "200": { "description": "Logout berhasil" }
+        }
+      }
+    },
+    "/auth/me": {
+      "get": {
+        "tags": ["Auth"],
+        "summary": "Data pengguna yang sedang login",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "user": { "$ref": "#/components/schemas/User" } }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/dashboard": {
+      "get": {
+        "tags": ["Dashboard"],
+        "summary": "Ringkasan dashboard",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "stats":                { "type": "object" },
+                    "recent_tasks":         { "type": "array" },
+                    "overdue_tasks":        { "type": "array" },
+                    "task_by_status":       { "type": "object" },
+                    "recent_projects":      { "type": "array" },
+                    "upcoming_deadlines":   { "type": "array" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/dashboard/productivity": {
+      "get": {
+        "tags": ["Dashboard"],
+        "summary": "Laporan produktivitas",
+        "parameters": [
+          { "name": "period", "in": "query", "schema": { "type": "integer", "default": 30 }, "description": "Jumlah hari ke belakang" }
+        ],
+        "responses": { "200": { "description": "OK" } }
+      }
+    },
+    "/projects": {
+      "get": {
+        "tags": ["Projects"],
+        "summary": "Daftar semua project",
+        "parameters": [
+          { "name": "search", "in": "query", "schema": { "type": "string" } },
+          { "name": "status", "in": "query", "schema": { "type": "string", "enum": ["active","archived","completed"] } },
+          { "name": "page",   "in": "query", "schema": { "type": "integer" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": { "type": "array", "items": { "$ref": "#/components/schemas/Project" } },
+                    "meta": { "$ref": "#/components/schemas/PaginationMeta" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["Projects"],
+        "summary": "Buat project baru",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["name"],
+                "properties": {
+                  "name":        { "type": "string", "example": "Project Baru" },
+                  "description": { "type": "string" },
+                  "color":       { "type": "string", "example": "#3B82F6" },
+                  "deadline":    { "type": "string", "format": "date" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Project berhasil dibuat" },
+          "422": { "description": "Validation error" }
+        }
+      }
+    },
+    "/projects/{id}": {
+      "get": {
+        "tags": ["Projects"],
+        "summary": "Detail project",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }],
+        "responses": { "200": { "description": "OK" }, "403": { "description": "Tidak punya akses" } }
+      },
+      "put": {
+        "tags": ["Projects"],
+        "summary": "Update project",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "name":        { "type": "string" },
+                  "description": { "type": "string" },
+                  "color":       { "type": "string" },
+                  "status":      { "type": "string", "enum": ["active","archived","completed"] },
+                  "deadline":    { "type": "string", "format": "date" }
+                }
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "OK" } }
+      },
+      "delete": {
+        "tags": ["Projects"],
+        "summary": "Hapus project",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }],
+        "responses": { "200": { "description": "Berhasil dihapus" } }
+      }
+    },
+    "/projects/{id}/kanban": {
+      "get": {
+        "tags": ["Projects"],
+        "summary": "Data Kanban board project",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "todo":        { "type": "array", "items": { "$ref": "#/components/schemas/Task" } },
+                        "in_progress": { "type": "array", "items": { "$ref": "#/components/schemas/Task" } },
+                        "review":      { "type": "array", "items": { "$ref": "#/components/schemas/Task" } },
+                        "done":        { "type": "array", "items": { "$ref": "#/components/schemas/Task" } }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{id}/members": {
+      "post": {
+        "tags": ["Projects"],
+        "summary": "Tambah anggota ke project",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "required": ["email", "role"],
+                "properties": {
+                  "email": { "type": "string", "example": "user@example.com" },
+                  "role":  { "type": "string", "enum": ["manager","member","viewer"] }
+                }
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "Anggota ditambahkan" } }
+      }
+    },
+    "/projects/{id}/tasks": {
+      "get": {
+        "tags": ["Tasks"],
+        "summary": "Daftar task dalam project",
+        "parameters": [
+          { "name": "id",          "in": "path",  "required": true, "schema": { "type": "integer" } },
+          { "name": "status",      "in": "query", "schema": { "type": "string" } },
+          { "name": "priority",    "in": "query", "schema": { "type": "string" } },
+          { "name": "assigned_to", "in": "query", "schema": { "type": "integer" } },
+          { "name": "overdue",     "in": "query", "schema": { "type": "boolean" } }
+        ],
+        "responses": { "200": { "description": "OK" } }
+      },
+      "post": {
+        "tags": ["Tasks"],
+        "summary": "Buat task baru dalam project",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "required": ["title"],
+                "properties": {
+                  "title":           { "type": "string", "example": "Desain mockup halaman utama" },
+                  "description":     { "type": "string" },
+                  "status":          { "type": "string", "enum": ["todo","in_progress","review","done"], "default": "todo" },
+                  "priority":        { "type": "string", "enum": ["low","medium","high","urgent"], "default": "medium" },
+                  "assigned_to":     { "type": "integer" },
+                  "deadline":        { "type": "string", "format": "date" },
+                  "estimated_hours": { "type": "integer" },
+                  "label_ids":       { "type": "array", "items": { "type": "integer" } }
+                }
+              }
+            }
+          }
+        },
+        "responses": { "201": { "description": "Task berhasil dibuat" } }
+      }
+    },
+    "/tasks/{id}": {
+      "get": {
+        "tags": ["Tasks"],
+        "summary": "Detail task beserta komentar & lampiran",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }],
+        "responses": { "200": { "description": "OK" } }
+      },
+      "put": {
+        "tags": ["Tasks"],
+        "summary": "Update task",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "title":           { "type": "string" },
+                  "description":     { "type": "string" },
+                  "status":          { "type": "string", "enum": ["todo","in_progress","review","done"] },
+                  "priority":        { "type": "string", "enum": ["low","medium","high","urgent"] },
+                  "assigned_to":     { "type": "integer" },
+                  "deadline":        { "type": "string", "format": "date" },
+                  "estimated_hours": { "type": "integer" },
+                  "actual_hours":    { "type": "integer" },
+                  "label_ids":       { "type": "array", "items": { "type": "integer" } }
+                }
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "Task berhasil diperbarui" } }
+      },
+      "delete": {
+        "tags": ["Tasks"],
+        "summary": "Hapus task",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }],
+        "responses": { "200": { "description": "Task berhasil dihapus" } }
+      }
+    },
+    "/projects/{id}/tasks/positions": {
+      "post": {
+        "tags": ["Tasks"],
+        "summary": "Update posisi task di Kanban (drag & drop)",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "tasks": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id":       { "type": "integer" },
+                        "status":   { "type": "string" },
+                        "position": { "type": "integer" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "Posisi diperbarui" } }
+      }
+    },
+    "/tasks/{id}/comments": {
+      "post": {
+        "tags": ["Comments"],
+        "summary": "Tambah komentar ke task",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "required": ["content"],
+                "properties": {
+                  "content":   { "type": "string", "example": "Sudah selesai dikerjakan" },
+                  "parent_id": { "type": "integer", "nullable": true, "description": "ID komentar parent untuk reply" }
+                }
+              }
+            }
+          }
+        },
+        "responses": { "201": { "description": "Komentar ditambahkan" } }
+      }
+    },
+    "/users": {
+      "get": {
+        "tags": ["Users"],
+        "summary": "Daftar semua pengguna (Admin only)",
+        "parameters": [
+          { "name": "search", "in": "query", "schema": { "type": "string" } }
+        ],
+        "responses": { "200": { "description": "OK" }, "403": { "description": "Bukan admin" } }
+      }
+    },
+    "/users/search": {
+      "get": {
+        "tags": ["Users"],
+        "summary": "Cari pengguna berdasarkan nama/email",
+        "parameters": [
+          { "name": "q", "in": "query", "required": true, "schema": { "type": "string", "minLength": 2 } }
+        ],
+        "responses": { "200": { "description": "OK" } }
+      }
+    },
+    "/notifications": {
+      "get": {
+        "tags": ["Notifications"],
+        "summary": "Daftar notifikasi pengguna",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data":         { "type": "array" },
+                    "unread_count": { "type": "integer" },
+                    "meta":         { "$ref": "#/components/schemas/PaginationMeta" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notifications/{id}/read": {
+      "post": {
+        "tags": ["Notifications"],
+        "summary": "Tandai notifikasi sudah dibaca",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": { "200": { "description": "OK" } }
+      }
+    },
+    "/notifications/read-all": {
+      "post": {
+        "tags": ["Notifications"],
+        "summary": "Tandai semua notifikasi sudah dibaca",
+        "responses": { "200": { "description": "OK" } }
+      }
+    }
+  }
+}
